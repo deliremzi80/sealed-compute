@@ -9,6 +9,9 @@ AI agents buying GPU inference publicly leak their **budget ceilings, model stra
 3. **NEAR Intents 1Click Confidential Router (`src/intent-router.mjs`):** Builds live-compatible `https://1click.chaindefuser.com/v0/quote` payloads with `confidentiality: "advanced"` and optional `CONFIDENTIAL_INTENTS` embedded deposit/recipient/refund types + single-use `ReplayGuard`.
 4. **Nym Fail-Closed Transport Guard (`src/nym-transport.mjs`):** Verifies the local Nym SOCKS5 client (`127.0.0.1:1080`) and **refuses direct IP fallback** when `requireNym` is enabled.
 
+## Live Demo (GitHub Pages)
+- **Website:** https://deliremzi80.github.io/sealed-compute/
+
 ## Verify Locally (Zero API Keys / Zero Dependencies)
 ```bash
 # Run automated unit tests

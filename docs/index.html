@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SealedCompute — Confidential AI-Inference Auction (NEAR Intents + Nym)</title>
+  <style>
+    :root { --bg:#090d16; --card:#101726; --border:#1f2e4a; --accent:#00ec97; --warn:#f59e0b; --bad:#ef4444; --txt:#e5e7eb; --muted:#94a3b8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); line-height:1.5; }
+    .wrap { max-width:1100px; margin:0 auto; padding:28px 20px 60px; }
+    header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:22px; border-bottom:1px solid var(--border); padding-bottom:16px; }
+    h1 { margin:0; font-size:1.6rem; }
+    h1 span { color:var(--accent); }
+    .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:.74rem; font-weight:700; background:#142235; border:1px solid var(--border); color:var(--accent); text-decoration:none; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+    @media (max-width:860px) { .grid { grid-template-columns:1fr; } }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; }
+    .card h2 { margin:0 0 12px; font-size:1rem; }
+    label { display:block; font-size:.78rem; color:var(--muted); margin:8px 0 4px; }
+    input, select { width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:#0a101d; color:var(--txt); font-family:ui-monospace,monospace; font-size:.85rem; }
+    button { margin-top:12px; padding:10px 16px; border-radius:8px; border:0; background:var(--accent); color:#052e1e; font-weight:800; cursor:pointer; }
+    pre { margin:0; background:#060a12; border:1px solid var(--border); border-radius:10px; padding:12px; font-size:.76rem; overflow:auto; max-height:300px; color:#cbd5e1; }
+    .ok { color:var(--accent); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+    .note { font-size:.78rem; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1><span>SealedCompute</span> Router</h1>
+        <div class="note">Confidential AI-inference sealed-bid auction · NEAR Intents (1Click <code>advanced</code>) + Nym Fail-Closed Guard</div>
+      </div>
+      <div>
+        <span class="badge">NEAR INTENTS</span>
+        <span class="badge warn">NYM: FAIL-CLOSED</span>
+        <a class="badge" target="_blank" rel="noopener" href="https://github.com/deliremzi80/sealed-compute">GITHUB ↗</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Agent Confidential Compute Intent</h2>
+        <label>Model Class</label>
+        <select id="model">
+          <option value="qwen/qwen3-14b">qwen/qwen3-14b</option>
+          <option value="qwen/qwen3-32b-fp8">qwen/qwen3-32b-fp8</option>
+          <option value="qwen/qwen3-4b">qwen/qwen3-4b</option>
+        </select>
+        <label>Agent Max Budget (smallest units — kept PRIVATE)</label>
+        <input id="maxBudget" type="number" value="5000000" />
+        <label>Max Latency SLA (ms)</label>
+        <input id="maxLatency" type="number" value="2500" />
+        <label>Simulated Secret Prompt (stripped by firewall)</label>
+        <input id="prompt" value="Arbitrage route strategy for vault XYZ" />
+        <label><input id="embedded" type="checkbox" style="width:auto;margin-right:6px" /> Use <code>CONFIDENTIAL_INTENTS</code> embedded account</label>
+        <button id="btnRun">Run Sealed Auction + Build Confidential Intent</button>
+      </div>
+      <div class="card">
+        <h2>2. Privacy Firewall &amp; Public Receipt</h2>
+        <div id="summary" class="note" style="margin-bottom:10px;">Press the button to execute commit-reveal matching and sanitize outbound metadata.</div>
+        <pre id="receipt">{}</pre>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Sanitized NEAR Intents 1Click API Payload (Ready for Private Shard)</h2>
+      <pre id="payload">{}</pre>
+    </div>
+  </div>
+  <script type="module">
+    const FORBIDDEN = ['prompt', 'systemPrompt', 'apiKey', 'seed', 'privateKey', 'hostIp', 'clientIp', 'treasuryBalance', 'agentClusterId', 'localPath'];
+    const sha256 = async (s) => '0x' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+
+    async function run() {
+      const modelClass = document.getElementById('model').value;
+      const maxBudget = BigInt(document.getElementById('maxBudget').value || '5000000');
+      const maxLatency = Number(document.getElementById('maxLatency').value || 2500);
+      const embedded = document.getElementById('embedded').checked;
+      const prompt = document.getElementById('prompt').value;
+
+      const raw = {
+        dry: true,
+        originAsset: 'nep141:bsc-usdc.omft.near',
+        destinationAsset: 'nep141:wrap.near',
+        confidentiality: 'advanced',
+        refundTo: 'agent.seal.near',
+        prompt,
+        hostIp: '203.0.113.42',
+        treasuryBalance: '999999999',
+        localPath: '/home/agent/keys.json',
+      };
+
+      const findings = [];
+      const clean = {};
+      for (const [k, v] of Object.entries(raw)) {
+        if (FORBIDDEN.includes(k)) findings.push({ level: 'CONFIRMED', field: k, reason: `Removed forbidden leaking field "${k}"` });
+        else clean[k] = v;
+      }
+
+      const reveals = [
+        { providerId: 'gpu-eu-alpha', modelClass, priceUnits: 4200000n, latencyMs: 1100 },
+        { providerId: 'gpu-sg-beta', modelClass, priceUnits: 3400000n, latencyMs: 1650 },
+        { providerId: 'gpu-us-gamma', modelClass, priceUnits: 6100000n, latencyMs: 900 },
+      ];
+      const eligible = reveals.filter(r => r.priceUnits <= maxBudget && r.latencyMs <= maxLatency)
+        .sort((a, b) => (a.priceUnits < b.priceUnits ? -1 : a.priceUnits > b.priceUnits ? 1 : a.latencyMs - b.latencyMs));
+      const rejected = reveals.length - eligible.length;
+      const winner = eligible[0];
+
+      const publicReceipt = winner ? {
+        status: 'MATCHED',
+        modelClass,
+        winnerProvider: winner.providerId,
+        clearingCommitment: await sha256(`${winner.providerId}|${winner.priceUnits}|${modelClass}`),
+      } : { status: 'UNMATCHED', modelClass };
+
+      const payload = {
+        dry: true,
+        swapType: 'EXACT_INPUT',
+        slippageTolerance: 50,
+        originAsset: clean.originAsset,
+        depositType: embedded ? 'CONFIDENTIAL_INTENTS' : 'ORIGIN_CHAIN',
+        destinationAsset: clean.destinationAsset,
+        amount: winner ? winner.priceUnits.toString() : '1000000',
+        refundTo: clean.refundTo,
+        refundType: embedded ? 'CONFIDENTIAL_INTENTS' : 'ORIGIN_CHAIN',
+        recipient: winner ? `${winner.providerId}.near` : clean.refundTo,
+        recipientType: embedded ? 'CONFIDENTIAL_INTENTS' : 'DESTINATION_CHAIN',
+        deadline: new Date(Date.now() + 300_000).toISOString(),
+        confidentiality: 'advanced',
+      };
+      const intentDigest = await sha256(JSON.stringify(payload));
+
+      document.getElementById('summary').innerHTML =
+        `Status: <b class="${winner ? 'ok' : 'bad'}">${publicReceipt.status}</b> · ` +
+        `Eligible: <b>${eligible.length}</b> · Rejected: <b>${rejected}</b> · ` +
+        `Leaks Blocked: <b class="warn">${findings.length}</b>`;
+      document.getElementById('receipt').textContent = JSON.stringify({ publicReceipt, sanitization: { leaksBlocked: findings.length, findings } }, null, 2);
+      document.getElementById('payload').textContent = JSON.stringify({ endpoint: 'https://1click.chaindefuser.com/v0/quote', intentDigest, payload }, null, 2);
+    }
+    document.getElementById('btnRun').onclick = run;
+    run();
+  </script>
+</body>
+</html>
