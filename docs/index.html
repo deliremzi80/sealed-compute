@@ -141,6 +141,26 @@ node -e "import('./src/nym-transport.mjs').then(m => m.assertPrivacyTransport())
     const sha256 = async (s) => '0x' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
     let connectedWallet = null;
+    let hasRun = false;
+    function showSealedState() {
+      const modelClass = document.getElementById('model').value;
+      document.getElementById('quoteBody').innerHTML = [
+        { providerId: 'gpu-eu-alpha' },
+        { providerId: 'gpu-sg-beta' },
+        { providerId: 'gpu-us-gamma' },
+      ].map(r => `<tr><td>${r.providerId}</td><td class="note">SEALED</td><td class="note">—</td><td class="note">WAITING</td></tr>`).join('');
+      document.getElementById('receipt').textContent = JSON.stringify({
+        status: 'IDLE',
+        modelClass,
+        message: 'Click "Run Sealed Auction + Build Confidential Intent" to run commit-reveal matching and sanitize outbound metadata.',
+      }, null, 2);
+      document.getElementById('payload').textContent = JSON.stringify({
+        status: 'PENDING',
+        message: 'NEAR Intents 1Click payload will appear here after the auction clears.',
+      }, null, 2);
+      document.querySelectorAll('.pipeline .step').forEach(el => el.classList.remove('ok'));
+    }
+
     document.getElementById('btnWallet').onclick = async () => {
       const b = document.getElementById('statusBanner');
       if (!window.ethereum) {
@@ -154,7 +174,7 @@ node -e "import('./src/nym-transport.mjs').then(m => m.assertPrivacyTransport())
         document.getElementById('btnWallet').textContent = `${connectedWallet.slice(0, 6)}…${connectedWallet.slice(-4)}`;
         b.className = 'banner show ok';
         b.textContent = `WALLET CONNECTED · ${connectedWallet.slice(0, 6)}…${connectedWallet.slice(-4)} set as refundTo for NEAR Intents quote.`;
-        run();
+        if (hasRun) run();
       } catch (e) {
         b.className = 'banner show bad';
         b.textContent = `Wallet connect cancelled: ${e.message}`;
@@ -162,6 +182,8 @@ node -e "import('./src/nym-transport.mjs').then(m => m.assertPrivacyTransport())
     };
 
     async function run() {
+      hasRun = true;
+      document.querySelectorAll('.pipeline .step').forEach(el => el.classList.add('ok'));
       const modelClass = document.getElementById('model').value;
       const maxBudget = BigInt(document.getElementById('maxBudget').value || '5000000');
       const maxLatency = Number(document.getElementById('maxLatency').value || 2500);
@@ -239,7 +261,7 @@ node -e "import('./src/nym-transport.mjs').then(m => m.assertPrivacyTransport())
       document.getElementById('payload').textContent = JSON.stringify({ endpoint: 'https://1click.chaindefuser.com/v0/quote', intentDigest, payload }, null, 2);
     }
     document.getElementById('btnRun').onclick = run;
-    run();
+    showSealedState();
 
     const ONE_CLICK_URL = 'https://1click.chaindefuser.com/v0/quote';
     const BSC_USDC_ASSET = 'nep141:bnb-0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d.omdep.near';
