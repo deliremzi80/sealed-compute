@@ -48,6 +48,7 @@
         <div class="note">Confidential AI-inference sealed-bid auction · NEAR Intents (1Click <code>advanced</code>) + Nym Fail-Closed Guard</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button id="btnDemoMode" style="margin:0;padding:6px 12px;border-radius:999px;font-size:.76rem;background:#1e293b;color:var(--warn);border:1px solid rgba(245,158,11,.5);">MODE: DEMO</button>
         <span class="badge">NEAR INTENTS</span>
         <span class="badge warn">NYM: FAIL-CLOSED</span>
         <a class="badge" target="_blank" rel="noopener" href="https://github.com/deliremzi80/sealed-compute">GITHUB ↗</a>
@@ -112,13 +113,13 @@
       <div class="card">
         <h2>4. Live NEAR Intents 1Click API Check (Read-Only <code>dry: true</code>)</h2>
         <div class="note" style="margin-bottom:8px;">
-          Calls <code>https://1click.chaindefuser.com/v0/quote</code> directly from your browser (CORS enabled, zero funds spent).
+          Starts in <b>DEMO MODE</b> (no external calls or auth prompts). Switch to <b>MODE: LIVE</b> in the header to call <code>https://1click.chaindefuser.com/v0/quote</code> directly (CORS enabled, read-only <code>dry: true</code>, zero funds spent).
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <button id="btnLivePublic" style="margin-top:0;">Get Live Quote (wNEAR → BSC USDC)</button>
+          <button id="btnLivePublic" style="margin-top:0;">Get Quote (wNEAR → BSC USDC)</button>
           <button id="btnLiveConf" style="margin-top:0;background:#1e293b;color:var(--accent);border:1px solid var(--border);">Verify Confidential Gate (401)</button>
         </div>
-        <div id="liveSummary" class="note" style="margin-bottom:8px;">Press either button to hit the live NEAR Intents 1Click API.</div>
+        <div id="liveSummary" class="note" style="margin-bottom:8px;">In DEMO mode: click either button for a labeled snapshot, or toggle to LIVE mode to query the real API.</div>
         <pre id="liveOutput">{}</pre>
       </div>
       <div class="card">
@@ -244,9 +245,77 @@ node -e "import('./src/nym-transport.mjs').then(m => m.assertPrivacyTransport())
     const BSC_USDC_ASSET = 'nep141:bnb-0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d.omdep.near';
     const DEMO_BSC_RECIPIENT = '0x79F6616Bd840bC4CD4cD5c1cE22bA34F3a5d7020';
 
+    let demoMode = true;
+    const btnDemoMode = document.getElementById('btnDemoMode');
+    function updateModeUI() {
+      btnDemoMode.textContent = demoMode ? 'MODE: DEMO' : 'MODE: LIVE';
+      btnDemoMode.style.color = demoMode ? 'var(--warn)' : 'var(--accent)';
+      btnDemoMode.style.borderColor = demoMode ? 'rgba(245,158,11,.5)' : 'rgba(0,236,151,.5)';
+      document.getElementById('btnLivePublic').textContent = demoMode
+        ? 'Preview Quote [DEMO]'
+        : 'Get Live Quote (wNEAR → BSC USDC)';
+      document.getElementById('btnLiveConf').textContent = demoMode
+        ? 'Preview Confidential Gate [DEMO]'
+        : 'Verify Confidential Gate (401)';
+    }
+    btnDemoMode.onclick = () => {
+      demoMode = !demoMode;
+      updateModeUI();
+      const b = document.getElementById('statusBanner');
+      b.className = 'banner show ' + (demoMode ? 'ok' : 'ok');
+      b.textContent = demoMode
+        ? 'DEMO MODE ACTIVE · No external network calls or auth prompts required.'
+        : 'LIVE MODE ACTIVE · Quote checks will call https://1click.chaindefuser.com/v0/quote (read-only dry: true, zero funds spent).';
+      document.getElementById('liveSummary').textContent = demoMode
+        ? 'In DEMO mode: click either button for a labeled snapshot, or toggle to LIVE mode to query the real API.'
+        : 'In LIVE mode: clicking either button calls 1click.chaindefuser.com/v0/quote directly from your browser.';
+    };
+    updateModeUI();
+
     async function callLive1Click(confidential) {
       const sum = document.getElementById('liveSummary');
       const out = document.getElementById('liveOutput');
+
+      if (demoMode) {
+        if (confidential) {
+          sum.innerHTML = `<b class="warn">[DEMO SNAPSHOT]</b> HTTP <b>401</b> · Expected server-side gate: <b>User authentication is required for confidential intent quotes</b>`;
+          out.textContent = JSON.stringify({
+            mode: 'DEMO',
+            note: 'Switch to MODE: LIVE in the header to query the real API.',
+            endpoint: ONE_CLICK_URL,
+            status: 401,
+            data: {
+              message: 'User authentication is required for confidential intent quotes',
+              error: 'Unauthorized',
+              statusCode: 401,
+              path: '/v0/quote',
+            },
+          }, null, 2);
+        } else {
+          sum.innerHTML = `<b class="warn">[DEMO SNAPSHOT]</b> HTTP <b>201</b> · <b>1.0 wNEAR</b> ($2.25) → <b>2.2277 USDC (BSC)</b> · est. <b>25s</b>`;
+          out.textContent = JSON.stringify({
+            mode: 'DEMO',
+            note: 'Captured schema from real dry: true quote. Switch to MODE: LIVE in the header to fetch a fresh live quote.',
+            endpoint: ONE_CLICK_URL,
+            status: 201,
+            data: {
+              quote: {
+                amountIn: '1000000000000000000000000',
+                amountInFormatted: '1.0',
+                amountInUsd: '2.250000000000',
+                amountOut: '2227707568063643010',
+                amountOutFormatted: '2.22770756806364301',
+                amountOutUsd: '2.227114997851',
+                timeEstimate: 25,
+                refundFee: '0',
+                withdrawFee: '10002660713333903',
+              },
+            },
+          }, null, 2);
+        }
+        return;
+      }
+
       sum.textContent = confidential
         ? 'Calling 1click.chaindefuser.com/v0/quote with confidentiality: "advanced"...'
         : 'Calling 1click.chaindefuser.com/v0/quote (dry: true, 1.0 wNEAR → BSC USDC)...';
@@ -276,13 +345,13 @@ node -e "import('./src/nym-transport.mjs').then(m => m.assertPrivacyTransport())
         });
         const data = await res.json();
         if (confidential) {
-          sum.innerHTML = `HTTP <b class="${res.status === 401 ? 'ok' : 'warn'}">${res.status}</b> · Confidential gate verified server-side: <b>${data.message || data.error || 'response received'}</b>`;
+          sum.innerHTML = `<b class="ok">[LIVE]</b> HTTP <b class="${res.status === 401 ? 'ok' : 'warn'}">${res.status}</b> · Confidential gate verified server-side: <b>${data.message || data.error || 'response received'}</b>`;
         } else if (res.ok && data.quote) {
-          sum.innerHTML = `HTTP <b class="ok">${res.status} LIVE QUOTE</b> · <b>${data.quote.amountInFormatted} wNEAR</b> ($${Number(data.quote.amountInUsd).toFixed(2)}) → <b>${Number(data.quote.amountOutFormatted).toFixed(4)} USDC (BSC)</b> · est. <b>${data.quote.timeEstimate}s</b>`;
+          sum.innerHTML = `<b class="ok">[LIVE]</b> HTTP <b class="ok">${res.status} LIVE QUOTE</b> · <b>${data.quote.amountInFormatted} wNEAR</b> ($${Number(data.quote.amountInUsd).toFixed(2)}) → <b>${Number(data.quote.amountOutFormatted).toFixed(4)} USDC (BSC)</b> · est. <b>${data.quote.timeEstimate}s</b>`;
         } else {
-          sum.innerHTML = `HTTP <b class="bad">${res.status}</b> · ${data.message || 'error'}`;
+          sum.innerHTML = `<b class="bad">[LIVE]</b> HTTP <b class="bad">${res.status}</b> · ${data.message || 'error'}`;
         }
-        out.textContent = JSON.stringify({ status: res.status, endpoint: ONE_CLICK_URL, data }, null, 2);
+        out.textContent = JSON.stringify({ mode: 'LIVE', status: res.status, endpoint: ONE_CLICK_URL, data }, null, 2);
       } catch (e) {
         sum.innerHTML = `<span class="bad">Network error: ${e.message}</span>`;
         out.textContent = e.stack || e.message;

@@ -12,15 +12,37 @@ AI agents buying GPU inference publicly leak their **budget ceilings, model stra
 ## Live Demo (GitHub Pages)
 - **Website:** https://deliremzi80.github.io/sealed-compute/
 
+### Demo Mode vs. Live Mode (Judge-Friendly)
+The web UI starts in **`MODE: DEMO`** by default so walkthroughs never stall on auth prompts or network conditions.
+- **`MODE: DEMO` (default):** Shows clearly labeled `[DEMO SNAPSHOT]` outputs matching the verified NEAR Intents 1Click API schemas alongside the interactive sealed-bid auction and metadata sanitizer.
+- **`MODE: LIVE` (one click in header):** Sends real read-only (`dry: true`, zero funds spent) CORS requests directly from the browser to `https://1click.chaindefuser.com/v0/quote`:
+  - **Public quote (`wNEAR → BSC USDC`):** Verified live `HTTP 201` quote response (e.g., `1.0 wNEAR` → `2.2277 USDC (BSC)`, ~`25s` estimate).
+  - **Confidential gate (`confidentiality: "advanced"`):** Verified live `HTTP 401` (`"User authentication is required for confidential intent quotes"`), confirming server-side enforcement of confidential intent quotes.
+
 ## Verify Locally (Zero API Keys / Zero Dependencies)
 ```bash
-# Run automated unit tests
+# Run automated unit tests (5/5 pass)
 node --test
+
+# Verify Nym fail-closed SOCKS5 guard (refuses direct IP egress when offline)
+node -e "import('./src/nym-transport.mjs').then(m => m.assertPrivacyTransport()).catch(e => console.error(e.message))"
+
+# Expected output when local Nym SOCKS5 (127.0.0.1:1080) is offline:
+# FAIL_CLOSED_NYM: Nym mixnet SOCKS5 (127.0.0.1:1080) unreachable (ECONNREFUSED). Refusing direct IP egress.
 
 # Launch interactive cockpit
 node src/server.mjs
 # Open http://127.0.0.1:4183
 ```
 
+## Optional: Real Nym Mixnet Transport
+When a local Nym SOCKS5 client is running on `127.0.0.1:1080`, `assertPrivacyTransport()` returns:
+```json
+{ "mode": "nym-mixnet", "proxy": "socks5h://127.0.0.1:1080" }
+```
+Static browsers cannot probe `127.0.0.1:1080`; the fail-closed guard executes in the Node runtime (`src/nym-transport.mjs` and `src/server.mjs`).
+
 ## Honest Scope Note
-- The router generates spec-compliant NEAR Intents 1Click Confidential API payloads (`dry: true` by default) and verifies Nym SOCKS5 reachability cleanly. It does not transmit live funds or claim mainnet settlement without user-supplied API keys and a running Nym client.
+- The sealed-bid provider quotes shown in GitHub Pages are browser-side simulations demonstrating commit-reveal privacy and metadata sanitization.
+- Public `dry: true` NEAR Intents 1Click quote requests work live without auth in `MODE: LIVE`; `confidentiality: "advanced"` quotes require user authentication supplied by NEAR Intents (`HTTP 401` when unauthenticated).
+- No live funds are moved and no mainnet settlement is claimed without user-supplied API credentials and a running local Nym client.
