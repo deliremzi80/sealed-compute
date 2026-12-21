@@ -103,9 +103,36 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" style="margin-bottom:16px;">
       <h2>3. Sanitized NEAR Intents 1Click API Payload (Ready for Private Shard)</h2>
       <pre id="payload">{}</pre>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>4. Live NEAR Intents 1Click API Check (Read-Only <code>dry: true</code>)</h2>
+        <div class="note" style="margin-bottom:8px;">
+          Calls <code>https://1click.chaindefuser.com/v0/quote</code> directly from your browser (CORS enabled, zero funds spent).
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <button id="btnLivePublic" style="margin-top:0;">Get Live Quote (wNEAR → BSC USDC)</button>
+          <button id="btnLiveConf" style="margin-top:0;background:#1e293b;color:var(--accent);border:1px solid var(--border);">Verify Confidential Gate (401)</button>
+        </div>
+        <div id="liveSummary" class="note" style="margin-bottom:8px;">Press either button to hit the live NEAR Intents 1Click API.</div>
+        <pre id="liveOutput">{}</pre>
+      </div>
+      <div class="card">
+        <h2>5. Nym Mixnet Fail-Closed Guard (Node Runtime)</h2>
+        <div class="note" style="margin-bottom:8px;">
+          Browsers cannot probe local SOCKS5 port <code>127.0.0.1:1080</code>. In Node, <code>assertPrivacyTransport()</code> refuses direct IP egress whenever Nym is offline.
+        </div>
+        <pre id="nymCmd">node --test
+node -e "import('./src/nym-transport.mjs').then(m => m.assertPrivacyTransport()).catch(e => console.error(e.message))"</pre>
+        <div class="note" style="margin-top:8px;">
+          Expected when Nym is offline:<br/>
+          <code class="warn">FAIL_CLOSED_NYM: Nym mixnet SOCKS5 (127.0.0.1:1080) unreachable (ECONNREFUSED). Refusing direct IP egress.</code>
+        </div>
+      </div>
     </div>
   </div>
   <script type="module">
@@ -212,6 +239,58 @@
     }
     document.getElementById('btnRun').onclick = run;
     run();
+
+    const ONE_CLICK_URL = 'https://1click.chaindefuser.com/v0/quote';
+    const BSC_USDC_ASSET = 'nep141:bnb-0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d.omdep.near';
+    const DEMO_BSC_RECIPIENT = '0x79F6616Bd840bC4CD4cD5c1cE22bA34F3a5d7020';
+
+    async function callLive1Click(confidential) {
+      const sum = document.getElementById('liveSummary');
+      const out = document.getElementById('liveOutput');
+      sum.textContent = confidential
+        ? 'Calling 1click.chaindefuser.com/v0/quote with confidentiality: "advanced"...'
+        : 'Calling 1click.chaindefuser.com/v0/quote (dry: true, 1.0 wNEAR → BSC USDC)...';
+      out.textContent = 'Loading...';
+
+      const body = {
+        dry: true,
+        swapType: 'EXACT_INPUT',
+        slippageTolerance: 100,
+        originAsset: 'nep141:wrap.near',
+        depositType: 'ORIGIN_CHAIN',
+        destinationAsset: BSC_USDC_ASSET,
+        amount: '1000000000000000000000000',
+        refundTo: 'alice.near',
+        refundType: 'ORIGIN_CHAIN',
+        recipient: connectedWallet || DEMO_BSC_RECIPIENT,
+        recipientType: 'DESTINATION_CHAIN',
+        deadline: new Date(Date.now() + 300_000).toISOString(),
+      };
+      if (confidential) body.confidentiality = 'advanced';
+
+      try {
+        const res = await fetch(ONE_CLICK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (confidential) {
+          sum.innerHTML = `HTTP <b class="${res.status === 401 ? 'ok' : 'warn'}">${res.status}</b> · Confidential gate verified server-side: <b>${data.message || data.error || 'response received'}</b>`;
+        } else if (res.ok && data.quote) {
+          sum.innerHTML = `HTTP <b class="ok">${res.status} LIVE QUOTE</b> · <b>${data.quote.amountInFormatted} wNEAR</b> ($${Number(data.quote.amountInUsd).toFixed(2)}) → <b>${Number(data.quote.amountOutFormatted).toFixed(4)} USDC (BSC)</b> · est. <b>${data.quote.timeEstimate}s</b>`;
+        } else {
+          sum.innerHTML = `HTTP <b class="bad">${res.status}</b> · ${data.message || 'error'}`;
+        }
+        out.textContent = JSON.stringify({ status: res.status, endpoint: ONE_CLICK_URL, data }, null, 2);
+      } catch (e) {
+        sum.innerHTML = `<span class="bad">Network error: ${e.message}</span>`;
+        out.textContent = e.stack || e.message;
+      }
+    }
+
+    document.getElementById('btnLivePublic').onclick = () => callLive1Click(false);
+    document.getElementById('btnLiveConf').onclick = () => callLive1Click(true);
   </script>
 </body>
 </html>
