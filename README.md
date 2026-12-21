@@ -11,6 +11,7 @@ AI agents buying GPU inference publicly leak their **budget ceilings, model stra
 
 ## Live Demo (GitHub Pages)
 - **Website:** https://deliremzi80.github.io/sealed-compute/
+- **Demo Video:** https://youtu.be/4Lsy4NfgoIo
 
 ### Demo Mode vs. Live Mode (Judge-Friendly)
 The web UI starts in **`MODE: DEMO`** by default so walkthroughs never stall on auth prompts or network conditions.
