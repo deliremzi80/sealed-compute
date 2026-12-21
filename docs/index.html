@@ -5,14 +5,26 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>SealedCompute — Confidential AI-Inference Auction (NEAR Intents + Nym)</title>
   <style>
-    :root { --bg:#090d16; --card:#101726; --border:#1f2e4a; --accent:#00ec97; --warn:#f59e0b; --bad:#ef4444; --txt:#e5e7eb; --muted:#94a3b8; }
+    :root { --bg:#090d16; --card:#101726; --border:#1f2e4a; --accent:#00ec97; --purple:#818cf8; --warn:#f59e0b; --bad:#ef4444; --txt:#e5e7eb; --muted:#94a3b8; }
     * { box-sizing:border-box; }
     body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); line-height:1.5; }
-    .wrap { max-width:1100px; margin:0 auto; padding:28px 20px 60px; }
-    header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:22px; border-bottom:1px solid var(--border); padding-bottom:16px; }
+    .wrap { max-width:1120px; margin:0 auto; padding:26px 20px 60px; }
+    header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px; border-bottom:1px solid var(--border); padding-bottom:14px; }
     h1 { margin:0; font-size:1.6rem; }
     h1 span { color:var(--accent); }
     .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:.74rem; font-weight:700; background:#142235; border:1px solid var(--border); color:var(--accent); text-decoration:none; }
+    .hero-bar { background:linear-gradient(90deg,rgba(0,236,151,.09),rgba(129,140,248,.1)); border:1px solid var(--border); border-radius:12px; padding:14px 18px; margin-bottom:14px; font-size:.86rem; }
+    .links-strip { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+    .links-strip a { padding:5px 11px; border-radius:8px; background:#0d1424; border:1px solid var(--border); color:#93c5fd; font-size:.75rem; font-family:ui-monospace,monospace; text-decoration:none; }
+    .links-strip a:hover { border-color:var(--accent); color:var(--accent); }
+    .pipeline { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px; }
+    @media (max-width:760px) { .pipeline { grid-template-columns:repeat(2,1fr); } }
+    .step { padding:8px; text-align:center; border-radius:8px; background:#0c1322; border:1px solid var(--border); font-size:.75rem; color:var(--muted); font-weight:700; }
+    .step.ok { border-color:rgba(0,236,151,.5); color:var(--accent); background:rgba(0,236,151,.08); }
+    .banner { display:none; padding:12px 16px; border-radius:10px; font-weight:700; font-size:.9rem; margin-bottom:16px; border:1px solid var(--border); }
+    .banner.show { display:block; }
+    .banner.ok { background:rgba(0,236,151,.12); border-color:rgba(0,236,151,.5); color:var(--accent); }
+    .banner.bad { background:rgba(239,68,68,.12); border-color:rgba(239,68,68,.5); color:var(--bad); }
     .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
     @media (max-width:860px) { .grid { grid-template-columns:1fr; } }
     .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; }
@@ -20,7 +32,10 @@
     label { display:block; font-size:.78rem; color:var(--muted); margin:8px 0 4px; }
     input, select { width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:#0a101d; color:var(--txt); font-family:ui-monospace,monospace; font-size:.85rem; }
     button { margin-top:12px; padding:10px 16px; border-radius:8px; border:0; background:var(--accent); color:#052e1e; font-weight:800; cursor:pointer; }
-    pre { margin:0; background:#060a12; border:1px solid var(--border); border-radius:10px; padding:12px; font-size:.76rem; overflow:auto; max-height:300px; color:#cbd5e1; }
+    pre { margin:0; background:#060a12; border:1px solid var(--border); border-radius:10px; padding:12px; font-size:.76rem; overflow:auto; max-height:280px; color:#cbd5e1; }
+    table { width:100%; border-collapse:collapse; font-size:.8rem; margin-bottom:10px; }
+    th, td { text-align:left; padding:7px; border-bottom:1px solid var(--border); font-family:ui-monospace,monospace; }
+    th { color:var(--muted); font-family:Inter,sans-serif; font-size:.72rem; text-transform:uppercase; }
     .ok { color:var(--accent); } .warn { color:var(--warn); } .bad { color:var(--bad); }
     .note { font-size:.78rem; color:var(--muted); }
   </style>
@@ -39,6 +54,26 @@
       </div>
     </header>
 
+    <div class="hero-bar">
+      <b>What is SealedCompute?</b> When AI agents buy GPU inference on public rails, they leak their budget ceilings, prompts, host IPs, and treasury balances. <b>SealedCompute</b> sanitizes outbound metadata, matches providers via commit-reveal sealed bids, and builds spec-compliant <b>NEAR Intents 1Click <code>confidentiality: "advanced"</code></b> payloads with a fail-closed <b>Nym SOCKS5</b> guard.
+    </div>
+
+    <div class="links-strip">
+      <a target="_blank" rel="noopener" href="https://docs.near-intents.org/">NEAR Intents Docs ↗</a>
+      <a target="_blank" rel="noopener" href="https://explorer.near-intents.org/">NEAR Intents Explorer ↗</a>
+      <a target="_blank" rel="noopener" href="https://github.com/deliremzi80/sealed-compute">Source Code (5/5 tests) ↗</a>
+      <a target="_blank" rel="noopener" href="https://nym.com/">Nym Mixnet ↗</a>
+    </div>
+
+    <div class="pipeline">
+      <div class="step ok">1. Metadata Firewall</div>
+      <div class="step ok">2. Sealed Commit-Reveal</div>
+      <div class="step ok">3. Lowest Eligible Clear</div>
+      <div class="step ok">4. NEAR 1Click Advanced</div>
+    </div>
+
+    <div class="banner" id="statusBanner"></div>
+
     <div class="grid">
       <div class="card">
         <h2>1. Agent Confidential Compute Intent</h2>
@@ -54,12 +89,15 @@
         <input id="maxLatency" type="number" value="2500" />
         <label>Simulated Secret Prompt (stripped by firewall)</label>
         <input id="prompt" value="Arbitrage route strategy for vault XYZ" />
-        <label><input id="embedded" type="checkbox" style="width:auto;margin-right:6px" /> Use <code>CONFIDENTIAL_INTENTS</code> embedded account</label>
+        <label><input id="embedded" type="checkbox" checked style="width:auto;margin-right:6px" /> Use <code>CONFIDENTIAL_INTENTS</code> embedded account</label>
         <button id="btnRun">Run Sealed Auction + Build Confidential Intent</button>
       </div>
       <div class="card">
-        <h2>2. Privacy Firewall &amp; Public Receipt</h2>
-        <div id="summary" class="note" style="margin-bottom:10px;">Press the button to execute commit-reveal matching and sanitize outbound metadata.</div>
+        <h2>2. Provider Quotes &amp; Privacy Firewall</h2>
+        <table>
+          <thead><tr><th>Provider</th><th>Quote</th><th>Latency</th><th>Status</th></tr></thead>
+          <tbody id="quoteBody"></tbody>
+        </table>
         <pre id="receipt">{}</pre>
       </div>
     </div>
@@ -106,8 +144,22 @@
       ];
       const eligible = reveals.filter(r => r.priceUnits <= maxBudget && r.latencyMs <= maxLatency)
         .sort((a, b) => (a.priceUnits < b.priceUnits ? -1 : a.priceUnits > b.priceUnits ? 1 : a.latencyMs - b.latencyMs));
-      const rejected = reveals.length - eligible.length;
       const winner = eligible[0];
+
+      document.getElementById('quoteBody').innerHTML = reveals.map(r => {
+        const isWin = winner && winner.providerId === r.providerId;
+        const ok = r.priceUnits <= maxBudget && r.latencyMs <= maxLatency;
+        return `<tr><td>${r.providerId}</td><td>${r.priceUnits.toLocaleString()}</td><td>${r.latencyMs} ms</td><td class="${isWin ? 'ok' : ok ? 'warn' : 'bad'}">${isWin ? 'WINNER' : ok ? 'HIDDEN (loser)' : 'REJECTED'}</td></tr>`;
+      }).join('');
+
+      const banner = document.getElementById('statusBanner');
+      if (winner) {
+        banner.className = 'banner show ok';
+        banner.textContent = `MATCHED · Winner: ${winner.providerId} (${winner.priceUnits.toLocaleString()} units, ${winner.latencyMs} ms) · ${findings.length} leaks blocked · Losing bids & budget surplus hidden!`;
+      } else {
+        banner.className = 'banner show bad';
+        banner.textContent = `UNMATCHED · No provider fits maxBudget=${maxBudget.toLocaleString()} & maxLatency=${maxLatency} ms · ${findings.length} leaks blocked.`;
+      }
 
       const publicReceipt = winner ? {
         status: 'MATCHED',
@@ -133,10 +185,6 @@
       };
       const intentDigest = await sha256(JSON.stringify(payload));
 
-      document.getElementById('summary').innerHTML =
-        `Status: <b class="${winner ? 'ok' : 'bad'}">${publicReceipt.status}</b> · ` +
-        `Eligible: <b>${eligible.length}</b> · Rejected: <b>${rejected}</b> · ` +
-        `Leaks Blocked: <b class="warn">${findings.length}</b>`;
       document.getElementById('receipt').textContent = JSON.stringify({ publicReceipt, sanitization: { leaksBlocked: findings.length, findings } }, null, 2);
       document.getElementById('payload').textContent = JSON.stringify({ endpoint: 'https://1click.chaindefuser.com/v0/quote', intentDigest, payload }, null, 2);
     }
