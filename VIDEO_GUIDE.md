@@ -1,20 +1,44 @@
-# SealedCompute — Altyazılı Demo Video Çekme Rehberi (2:00 dk)
+# SealedCompute — Video Çekim Planı (1:45 Dakika, Ses Şart Değil)
 
-Seslendirme gerekmez! Ekran kaydı al (`Win + G` veya `Win + Shift + S` Video), her sahnede aşağıdaki tıklamaları yap ve İngilizce altyazı satırlarını ekle.
+**Kayıt Başlat:** `Win + G` (Xbox Game Bar) veya `Win + Shift + S` → Video  
+**Çözünürlük:** Tam ekran tarayıcı, zoom `%100`.
 
-## Açık Olacak 2 Sekme
-1. **https://deliremzi80.github.io/sealed-compute/**
-2. **https://github.com/deliremzi80/sealed-compute**
+### Kayıttan Önce Aç (2 Sekme)
+- **Sekme 1:** `https://deliremzi80.github.io/sealed-compute/`
+- **Sekme 2:** `https://github.com/deliremzi80/sealed-compute`
 
 ---
 
-## Sahne & Altyazı Akışı
+### Adım Adım Çekim (Fare Hareketi + Ne Bekleyeceksin)
 
-| Süre | Ne Yapacaksın (Ekranda) | İngilizce Altyazı (Kopyala-Yapıştır) |
-|---|---|---|
-| `0:00–0:20` | Canlı siteyi aç; üstteki `What is SealedCompute?` bandı, 4 adımlı pipeline bar ve `NYM: FAIL-CLOSED` rozeti görünsün. | `SealedCompute: Zero-dependency confidential AI-inference auction & settlement router for NEAR Intents + Nym.` |
-| `0:20–0:45` | `maxBudget = 5000000`, `embedded` işaretli → **`Run Sealed Auction`** tıkla. Yeşil **`MATCHED · Winner: gpu-sg-beta · 4 leaks blocked`** bandını ve tablodaki `WINNER / HIDDEN / REJECTED` durumlarını göster. | `1. Commit-reveal auction picks the lowest valid bid while hiding losing quotes and unused budget surplus.` |
-| `0:45–1:05` | `maxBudget` değerini **`2000000`** yap → tekrar tıkla. Kırmızı **`UNMATCHED`** bandını göster, sonra `5000000`'e geri dön. | `2. Out-of-budget intents fail cleanly without leaking treasury ceilings.` |
-| `1:05–1:25` | Alt paneldeki `sanitization` (`prompt`, `hostIp`, `treasuryBalance`, `localPath` silindi) ve `confidentiality: "advanced"` + `CONFIDENTIAL_INTENTS` payload'ını göster. | `3. Pre-flight firewall strips secrets, IPs & paths before emitting NEAR Intents 1Click advanced payloads.` |
-| `1:25–1:45` | `NYM: FAIL-CLOSED` rozetine dikkat çek ve **GitHub** sekmesine geçip `src/nym-transport.mjs` göster. | `4. Fail-closed Nym SOCKS5 guard refuses direct IP fallback if the mixnet client is offline.` |
-| `1:45–2:00` | GitHub README'de `node --test` (5/5 pass) görünürken kaydı bitir. | `Zero dependencies · 5/5 automated tests · Built for BNB Chain Privacy Hackathon.` |
+1. **`0:00 – 0:15` | Sekme 1 (Açılış)**
+   - **Yap:** Hiçbir şeye tıklama; mouse'u üstteki **`What is SealedCompute?`** bandı ve 4 adımlı yeşil pipeline kutularının (`1. Metadata Firewall → 4. NEAR 1Click Advanced`) üzerinde gezdir.
+   - **Alt yazı (EN):** `SealedCompute: Confidential AI-inference auction & router for NEAR Intents + Nym.`
+
+2. **`0:15 – 0:28` | Sekme 1 (Cüzdan Bağla)**
+   - **Yap:** Sağ üstteki **`Connect EVM Wallet`** butonuna tıkla → onayla.
+   - **Ekranda:** Yeşil **`WALLET CONNECTED`** bandı çıkar ve adresin otomatik **`refundTo`** alanına yazılır.
+   - **Alt yazı (EN):** `Wallet connects cleanly and populates the NEAR Intents refundTo field.`
+
+3. **`0:28 – 0:50` | Sekme 1 (Başarılı İhale + Sızıntı Engelleme)**
+   - **Yap:** `maxBudget = 5000000` iken **`Run Sealed Auction + Build Confidential Intent`** butonuna tıkla.
+   - **Ekranda:**
+     - **Yeşil band:** `MATCHED · Winner: gpu-sg-beta · 4 leaks blocked`
+     - Tablo: `gpu-sg-beta = WINNER`, `gpu-eu-alpha = HIDDEN (loser)`, `gpu-us-gamma = REJECTED`.
+   - **Alt yazı (EN):** `Lowest valid quote wins. Losing bids and budget surplus stay hidden.`
+
+4. **`0:50 – 1:10` | Sekme 1 (Bütçe Yetersiz Testi)**
+   - **Yap:** `Agent Max Budget` kutusuna **`2000000`** yaz → tekrar **`Run Sealed Auction`** butonuna tıkla.
+   - **Ekranda:** **Kırmızı `UNMATCHED`** bandı çıkar *(hiçbir sağlayıcı uymadı, kasa limiti sızmadı)*. Sonra tekrar `5000000` yazıp çalıştır.
+   - **Alt yazı (EN):** `Out-of-budget intents fail cleanly without exposing treasury ceilings.`
+
+5. **`1:10 – 1:30` | Sekme 1 (Temizlenen Payload + Gizlilik Kanıtı)**
+   - **Yap:** Sayfayı biraz aşağı kaydır.
+   - **Ekranda:**
+     - Panel 2 (`sanitization`): `prompt`, `hostIp`, `treasuryBalance`, `localPath` hepsi **silinmiş**!
+     - Panel 3 (`payload`): `confidentiality: "advanced"` ve `depositType / refundType / recipientType: "CONFIDENTIAL_INTENTS"`.
+   - **Alt yazı (EN):** `Firewall strips secrets, IPs & paths before emitting NEAR 1Click advanced payloads.`
+
+6. **`1:30 – 1:45` | Sekme 2 (GitHub + Testler)**
+   - **Yap:** GitHub sekmesine geç, `src/nym-transport.mjs` (Nym fail-closed) ve `README.md` (`5/5 node --test`) görünürken kaydı bitir.
+   - **Alt yazı (EN):** `Zero dependencies · Nym fail-closed guard · 5/5 automated tests.`
