@@ -7,7 +7,7 @@ import { commitQuote, clearSealedAuction } from './auction.mjs';
 import { probeSocks5 } from './nym-transport.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const WEB_DIR = path.join(__dirname, '..', 'web');
+const WEB_DIR = path.join(__dirname, '..', 'docs');
 const PORT = Number(process.env.PORT || 4183);
 
 const MIME = {
