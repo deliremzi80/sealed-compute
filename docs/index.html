@@ -92,7 +92,11 @@
         <label>Simulated Secret Prompt (stripped by firewall)</label>
         <input id="prompt" value="Arbitrage route strategy for vault XYZ" />
         <label><input id="embedded" type="checkbox" checked style="width:auto;margin-right:6px" /> Use <code>CONFIDENTIAL_INTENTS</code> embedded account</label>
-        <button id="btnRun">Run Sealed Auction + Build Confidential Intent</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+          <button id="btnRun" style="margin-top:0;flex:1;">Run Sealed Auction + Build Confidential Intent</button>
+          <button id="btnSignIntent" style="margin-top:0;background:#1e293b;color:var(--accent);border:1px solid var(--border);">Sign Intent Digest</button>
+        </div>
+        <div id="sigBox" class="note" style="margin-top:8px;word-break:break-all;"></div>
       </div>
       <div class="card">
         <h2>2. Provider Quotes &amp; Privacy Firewall</h2>
@@ -141,6 +145,9 @@ node -e "import('./src/nym-transport.mjs').then(m => m.assertPrivacyTransport())
     const sha256 = async (s) => '0x' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
     let connectedWallet = null;
+    let lastIntentDigest = null;
+    let lastPayloadRef = null;
+    let lastSignature = null;
     let hasRun = false;
     function showSealedState() {
       const modelClass = document.getElementById('model').value;
@@ -171,9 +178,16 @@ node -e "import('./src/nym-transport.mjs').then(m => m.assertPrivacyTransport())
       try {
         const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
         connectedWallet = accounts[0];
-        document.getElementById('btnWallet').textContent = `${connectedWallet.slice(0, 6)}…${connectedWallet.slice(-4)}`;
+        const [chainHex, balHex] = await Promise.all([
+          window.ethereum.request({ method: 'eth_chainId' }).catch(() => '0x0'),
+          window.ethereum.request({ method: 'eth_getBalance', params: [connectedWallet, 'latest'] }).catch(() => '0x0'),
+        ]);
+        const chainId = parseInt(chainHex, 16);
+        const bal = (Number(BigInt(balHex)) / 1e18).toFixed(4);
+        const sym = chainId === 97 ? 'tBNB' : chainId === 56 ? 'BNB' : 'ETH';
+        document.getElementById('btnWallet').textContent = `${connectedWallet.slice(0, 6)}…${connectedWallet.slice(-4)} · ${bal} ${sym}`;
         b.className = 'banner show ok';
-        b.textContent = `WALLET CONNECTED · ${connectedWallet.slice(0, 6)}…${connectedWallet.slice(-4)} set as refundTo for NEAR Intents quote.`;
+        b.textContent = `WALLET CONNECTED · ${connectedWallet.slice(0, 6)}…${connectedWallet.slice(-4)} (chain ${chainId}, ${bal} ${sym}) set as refundTo & LIVE quote recipient.`;
         if (hasRun) run();
       } catch (e) {
         b.className = 'banner show bad';
@@ -256,10 +270,57 @@ node -e "import('./src/nym-transport.mjs').then(m => m.assertPrivacyTransport())
         confidentiality: 'advanced',
       };
       const intentDigest = await sha256(JSON.stringify(payload));
+      lastIntentDigest = intentDigest;
+      lastPayloadRef = payload;
+      lastSignature = null;
+      document.getElementById('sigBox').textContent = '';
 
       document.getElementById('receipt').textContent = JSON.stringify({ publicReceipt, sanitization: { leaksBlocked: findings.length, findings } }, null, 2);
       document.getElementById('payload').textContent = JSON.stringify({ endpoint: 'https://1click.chaindefuser.com/v0/quote', intentDigest, payload }, null, 2);
     }
+
+    document.getElementById('btnSignIntent').onclick = async () => {
+      const b = document.getElementById('statusBanner');
+      const sigBox = document.getElementById('sigBox');
+      if (!lastIntentDigest || !lastPayloadRef) {
+        b.className = 'banner show bad';
+        b.textContent = 'Run the sealed auction first to generate an intentDigest before signing.';
+        return;
+      }
+      if (!window.ethereum || !connectedWallet) {
+        b.className = 'banner show bad';
+        b.textContent = 'Connect your EVM wallet (top right) first to sign the sanitized intentDigest.';
+        return;
+      }
+      const message = [
+        'SealedCompute Confidential Intent Authorization',
+        `intentDigest: ${lastIntentDigest}`,
+        `confidentiality: ${lastPayloadRef.confidentiality}`,
+        `depositType: ${lastPayloadRef.depositType}`,
+        `amount: ${lastPayloadRef.amount}`,
+        `deadline: ${lastPayloadRef.deadline}`,
+        'note: Off-chain signature only (no gas, no funds moved).',
+      ].join('\n');
+      try {
+        const sig = await window.ethereum.request({
+          method: 'personal_sign',
+          params: [message, connectedWallet],
+        });
+        lastSignature = sig;
+        sigBox.innerHTML = `<span class="ok"><b>SIGNED</b></span> · signer <code>${connectedWallet.slice(0, 6)}…${connectedWallet.slice(-4)}</code> · sig <code>${sig.slice(0, 18)}…${sig.slice(-10)}</code>`;
+        document.getElementById('payload').textContent = JSON.stringify({
+          endpoint: 'https://1click.chaindefuser.com/v0/quote',
+          intentDigest: lastIntentDigest,
+          authorization: { method: 'personal_sign', signer: connectedWallet, signature: sig },
+          payload: lastPayloadRef,
+        }, null, 2);
+        b.className = 'banner show ok';
+        b.textContent = `INTENT SIGNED · ${connectedWallet.slice(0, 6)}…${connectedWallet.slice(-4)} authorized intentDigest (${lastIntentDigest.slice(0, 12)}…) — zero gas spent!`;
+      } catch (e) {
+        b.className = 'banner show bad';
+        b.textContent = `Signature cancelled: ${e.message}`;
+      }
+    };
     document.getElementById('btnRun').onclick = run;
     showSealedState();
 
