@@ -47,10 +47,11 @@
         <h1><span>SealedCompute</span> Router</h1>
         <div class="note">Confidential AI-inference sealed-bid auction · NEAR Intents (1Click <code>advanced</code>) + Nym Fail-Closed Guard</div>
       </div>
-      <div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <span class="badge">NEAR INTENTS</span>
         <span class="badge warn">NYM: FAIL-CLOSED</span>
         <a class="badge" target="_blank" rel="noopener" href="https://github.com/deliremzi80/sealed-compute">GITHUB ↗</a>
+        <button id="btnWallet" style="margin:0;padding:6px 12px;border-radius:999px;font-size:.76rem;">Connect EVM Wallet</button>
       </div>
     </header>
 
@@ -111,6 +112,27 @@
     const FORBIDDEN = ['prompt', 'systemPrompt', 'apiKey', 'seed', 'privateKey', 'hostIp', 'clientIp', 'treasuryBalance', 'agentClusterId', 'localPath'];
     const sha256 = async (s) => '0x' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
+    let connectedWallet = null;
+    document.getElementById('btnWallet').onclick = async () => {
+      const b = document.getElementById('statusBanner');
+      if (!window.ethereum) {
+        b.className = 'banner show bad';
+        b.textContent = 'No EVM wallet extension found — using default agent.seal.near refund address.';
+        return;
+      }
+      try {
+        const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+        connectedWallet = accounts[0];
+        document.getElementById('btnWallet').textContent = `${connectedWallet.slice(0, 6)}…${connectedWallet.slice(-4)}`;
+        b.className = 'banner show ok';
+        b.textContent = `WALLET CONNECTED · ${connectedWallet.slice(0, 6)}…${connectedWallet.slice(-4)} set as refundTo for NEAR Intents quote.`;
+        run();
+      } catch (e) {
+        b.className = 'banner show bad';
+        b.textContent = `Wallet connect cancelled: ${e.message}`;
+      }
+    };
+
     async function run() {
       const modelClass = document.getElementById('model').value;
       const maxBudget = BigInt(document.getElementById('maxBudget').value || '5000000');
@@ -123,7 +145,7 @@
         originAsset: 'nep141:bsc-usdc.omft.near',
         destinationAsset: 'nep141:wrap.near',
         confidentiality: 'advanced',
-        refundTo: 'agent.seal.near',
+        refundTo: connectedWallet || 'agent.seal.near',
         prompt,
         hostIp: '203.0.113.42',
         treasuryBalance: '999999999',
